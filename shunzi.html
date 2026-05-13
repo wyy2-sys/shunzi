@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>五乙國煉金術士：智慧之泉</title>
+    <style>
+        @import url('https://fonts.cdnfonts.com/css/magic-school-one');
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&display=swap');
+
+        :root {
+            --magic-gold: #d4af37;
+            --magic-silver: #c0c0c0;
+            --parchment: #f4e4bc;
+            --deep-bg: #0a0e14;
+            --danger-red: #ff4444;
+        }
+
+        body {
+            background-color: var(--deep-bg);
+            color: var(--parchment);
+            /* 套用 Magic School 字體 (主要影響英文/數字)，中文則自動回退為思源宋體 */
+            font-family: 'Magic School One', 'Noto Serif TC', serif;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            background-image: radial-gradient(circle, #1a2a3a 0%, #0a0e14 100%);
+        }
+
+        #game-container {
+            width: 850px;
+            height: 650px;
+            border: 4px solid var(--magic-gold);
+            background: rgba(15, 25, 35, 0.9);
+            box-shadow: 0 0 40px rgba(212, 175, 55, 0.4);
+            position: relative;
+            padding: 40px;
+            box-sizing: border-box;
+            text-align: center;
+            border-radius: 10px;
+        }
+
+        h1, h2 {
+            color: var(--magic-gold);
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            letter-spacing: 2px;
+        }
+
+        h1 { font-size: 3em; }
+
+        .screen { display: none; height: 100%; flex-direction: column; justify-content: center; align-items: center;}
+        .active { display: flex; }
+
+        .btn {
+            background: linear-gradient(135deg, #4a3a1a, #2a1a0a);
+            color: var(--magic-gold);
+            border: 2px solid var(--magic-gold);
+            padding: 12px 25px;
+            font-size: 1.2em;
+            cursor: pointer;
+            margin: 10px;
+            transition: 0.3s;
+            font-family: 'Noto Serif TC', serif;
+            border-radius: 5px;
+        }
+
+        .btn:hover {
+            background: var(--magic-gold);
+            color: var(--deep-bg);
+            box-shadow: 0 0 20px var(--magic-gold);
+            transform: scale(1.05);
+        }
+
+        .question-box {
+            font-size: 1.5em;
+            margin-bottom: 25px;
+            line-height: 1.6;
+            font-family: 'Noto Serif TC', serif;
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            width: 100%;
+        }
+
+        /* 計時器與狀態列 */
+        .timer-box {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 2em;
+            color: var(--magic-gold);
+            text-shadow: 0 0 10px var(--magic-gold);
+        }
+        .time-warning { color: var(--danger-red); text-shadow: 0 0 15px var(--danger-red); }
+        
+        .stats { position: absolute; top: 15px; right: 20px; font-size: 1.2em; color: var(--magic-silver); }
+        .inventory { position: absolute; bottom: 15px; left: 20px; font-size: 1em; color: var(--magic-silver); text-align: left; }
+
+        /* 彈出覆蓋層 (選擇/提示) */
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        #feedback-msg { font-size: 2.5em; margin-bottom: 20px; }
+        .correct-text { color: #4CAF50; text-shadow: 0 0 10px #4CAF50; }
+        .wrong-text { color: #f44336; text-shadow: 0 0 10px #f44336; }
+
+        /* 物品展示特效 */
+        .item-icon-wrapper {
+            font-size: 80px;
+            width: 150px;
+            height: 150px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: radial-gradient(circle, rgba(212,175,55,0.4) 0%, transparent 70%);
+            border: 2px dashed var(--magic-gold);
+            border-radius: 50%;
+            margin: 20px auto;
+            animation: float 3s ease-in-out infinite;
+        }
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-15px); }
+            100% { transform: translateY(0px); }
+        }
+
+        /* 結局字體放大 */
+        .final-result-title { font-size: 6em !important; margin-bottom: 10px; }
+        .final-result-text { font-size: 2.5em; line-height: 1.5; }
+        .bad-ending { color: #ff4444; text-shadow: 0 0 20px #ff4444; }
+        .good-ending { color: #44ff44; text-shadow: 0 0 20px #44ff44; }
+
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div class="stats" id="stats-display"></div>
+    <div class="inventory" id="inventory-display"></div>
+    <div class="timer-box" id="timer-box" style="display: none;">⌛ <span id="time-left">7</span></div>
+
+    <div id="start-screen" class="screen active">
+        <h1>五乙國煉金術士</h1>
+        <p style="font-size: 1.2em; font-family: 'Noto Serif TC', serif;">你發現五乙國國民蠢鈍、不學習。<br>身為偉大的煉金術士，你決定透過結金製作藥劑，改變他們的愚昧。</p>
+        <button class="btn" onclick="startGame()">踏上煉金之旅</button>
+    </div>
+
+    <div id="quiz-screen" class="screen">
+        <h2 id="stage-title">第一關：收集元素</h2>
+        <div id="question-text" class="question-box"></div>
+        <div id="options-container" class="options-grid"></div>
+    </div>
+
+    <div id="intermission-screen" class="screen">
+        <h1 style="font-size: 3em;">煉金爐的異動...</h1>
+        <p style="font-size: 1.5em; font-family: 'Noto Serif TC', serif;">你收集到的元素相互融合，最終凝結成了：</p>
+        <div class="item-icon-wrapper" id="synthesized-icon"></div>
+        <h2 id="synthesized-name" style="font-size: 2.5em; margin: 10px 0;"></h2>
+        <button class="btn" onclick="startStage2()">進入第二關：融煉</button>
+    </div>
+
+    <div id="feedback-overlay" class="overlay">
+        <div id="feedback-msg"></div>
+        <div id="correct-answer-display" style="font-size: 1.5em; color: var(--magic-gold); font-family: 'Noto Serif TC', serif;"></div>
+    </div>
+
+    <div id="selection-overlay" class="overlay">
+        <h2 id="selection-title" style="font-size: 2.5em;">獲得煉金機會！</h2>
+        <div id="selection-buttons" class="options-grid" style="width: 80%;"></div>
+    </div>
+
+    <div id="result-screen" class="screen">
+        <h1 id="result-title" class="final-result-title">結局</h1>
+        <p id="result-desc" class="final-result-text font-family: 'Noto Serif TC', serif;"></p>
+        <button class="btn" style="margin-top: 30px;" onclick="location.reload()">重新開始</button>
+    </div>
+</div>
+
+<script>
+    // 遊戲數據
+    let currentStage = 1;
+    let currentQ = 0;
+    let stage1Correct = 0;
+    let stage2Correct = 0;
+    let stage3Correct = 0;
+    let elements = { "金": 0, "木": 0, "水": 0, "火": 0, "土": 0 };
+    let actions = { "打磨": 0, "烤煮": 0, "冰鎮": 0 };
+
+    let timerInterval;
+    let timeLeft = 7;
+
+    // 物品圖鑑對應表
+    const itemDictionary = {
+        "金": { name: "金塊", icon: "🪙" },
+        "木": { name: "木輪子", icon: "🛞" },
+        "水": { name: "冰", icon: "🧊" },
+        "火": { name: "炭", icon: "🪨" },
+        "土": { name: "種子", icon: "🌱" }
+    };
+
+    // 題目資料庫 (共48題)
+    const quizData = {
+        stage1: [
+            { q: "「青，取之於藍，而____於藍。」", a: ["青", "勝", "寒", "深"], c: 0 },
+            { q: "「冰，水為之，而____於水。」", a: ["冷", "凍", "寒", "硬"], c: 2 },
+            { q: "「木直中繩，____以為輪，其曲中規。」", a: ["磨", "砍", "輮", "燒"], c: 2 },
+            { q: "「雖有槁暴，不復挺者，____使之然也。」", a: ["輮", "火", "繩", "磨"], c: 0 },
+            { q: "「故木受繩則直，____就礪則利。」", a: ["刀", "劍", "金", "銀"], c: 2 },
+            { q: "「君子博學而日____乎己，則知明而行無過矣。」", a: ["參省", "檢討", "反思", "修行"], c: 0 },
+            { q: "「吾嘗終日而思矣，不如____之所學也。」", a: ["片刻", "須臾", "一時", "轉瞬"], c: 1 },
+            { q: "「吾嘗____而望矣，不如登高之博見也。」", a: ["跳", "跂", "攀", "望"], c: 1 },
+            { q: "「假輿馬者，非利足也，而致____。」", a: ["千里", "遠方", "成功", "名利"], c: 0 },
+            { q: "「假舟楫者，非能水也，而____江河。」", a: ["橫渡", "絕", "渡", "越"], c: 1 },
+            { q: "「君子生非異也，善____於物也。」", a: ["假", "借", "用", "取"], c: 0 },
+            { q: "「積土成山，____興焉。」", a: ["草木", "風雨", "雲霧", "萬物"], c: 1 },
+            { q: "「不積____，無以至千里。」", a: ["步履", "小步", "寸步", "跬步"], c: 3 },
+            { q: "「騏驥一躍，不能____步。」", a: ["五", "十", "百", "千"], c: 1 },
+            { q: "「____十駕，功在不舍。」", a: ["駑馬", "騾馬", "馬匹", "走馬"], c: 0 },
+            { q: "「鍥而舍之，____不折。」", a: ["朽木", "枯木", "腐草", "枯枝"], c: 0 },
+            { q: "「螾無爪牙之利，筋骨之強，上食埃土，下飲____。」", a: ["甘露", "溪水", "黃泉", "泉水"], c: 2 },
+            { q: "「____六跪而二螯，非蛇蟺之穴無可寄託者。」", a: ["魚", "蝦", "蟹", "龜"], c: 2 }
+        ],
+        stage2: [
+            { q: "語譯：『博學而日參省乎己』中的「參」是指？", a: ["參與", "多次", "檢驗", "參拜"], c: 1 },
+            { q: "語譯：『雖有槁暴』中的「暴」是指？", a: ["暴躁", "曬乾", "突然", "暴力"], c: 1 },
+            { q: "語譯：『聲非加疾也』中的「疾」是指？", a: ["病痛", "快速", "宏亮", "嫉妒"], c: 2 },
+            { q: "語譯：『而聞者彰』中的「彰」是指？", a: ["表揚", "明顯、清楚", "文章", "規章"], c: 1 },
+            { q: "語譯：『非能水也』中的「水」活用為動詞，指？", a: ["喝水", "潛水", "游泳", "划船"], c: 2 },
+            { q: "語譯：『假輿馬者』中的「假」是指？", a: ["虛假", "假期", "借助", "如果"], c: 2 },
+            { q: "語譯：『而絕江河』中的「絕」是指？", a: ["絕對", "斷絕", "橫渡", "走投無路"], c: 2 },
+            { q: "語譯：『君子生非異也』中的「生」通？", a: ["性", "死", "熟", "姓"], c: 0 },
+            { q: "語譯：『風雨興焉』中的「焉」是指？", a: ["哪裡", "於是、在此", "肯定詞", "難道"], c: 1 },
+            { q: "語譯：『聖心備焉』中的「備」是指？", a: ["備份", "準備", "具備", "防備"], c: 2 },
+            { q: "配對：『中繩』的「中」應譯為？", a: ["中心", "符合", "中毒", "打中"], c: 1 },
+            { q: "配對：『挺』應譯為？", a: ["挺出", "筆直", "承受", "傑出"], c: 1 },
+            { q: "配對：『礪』應譯為？", a: ["砥礪", "磨刀石", "嚴厲", "勉勵"], c: 1 },
+            { q: "配對：『須臾』應譯為？", a: ["必須", "很久", "鬍鬚", "極短時間"], c: 3 },
+            { q: "配對：『致』千里中的「致」譯為？", a: ["導致", "達到", "送給", "緻密"], c: 1 },
+            { q: "配對：『致』千里中的「跬步」譯為？", a: ["一步", "半步", "快步", "跑步"], c: 1 },
+            { q: "配對：『鏤』金石中的「鏤」譯為？", a: ["雕刻", "鏤空", "金屬", "鑄造"], c: 0 },
+            { q: "配對：『下飲黃泉』中的「黃泉」意指？", a: ["陰間", "地底下的泉水", "黃河", "泉水"], c: 1 },
+            { q: "配對：『用心躁也』中的「躁」譯為？", a: ["暴躁", "焦急", "浮躁、不專一", "急躁"], c: 2 },
+            { q: "配對：『用心一也』中的「一」譯為？", a: ["唯一", "專一", "第一", "一旦"], c: 1 }
+        ],
+        stage3: [
+            { q: "荀子使用「青出於藍」及「冰寒於水」的比喻是為了論證什麼？", a: ["學習可以改變本性", "學生一定比老師強", "自然界的變化", "顏色與溫度的關係"], c: 0 },
+            { q: "「輮使之然也」中，荀子以「輮」比喻什麼？", a: ["大自然的環境", "後天的教育與學習", "法律的嚴苛", "木材的加工"], c: 1 },
+            { q: "「登高而招」是為了論證學習的哪種作用？", a: ["改變本性", "累積德行", "善用外物來彌補不足", "廣結人緣"], c: 2 },
+            { q: "「騏驥一躍，不能十步；駑馬十駕，功在不舍」旨在說明學習需要？", a: ["資質優越", "持之以恆", "速度快", "目標明確"], c: 1 },
+            { q: "「螾無爪牙之利...」與螃蟹的對比論證，強調學習需要？", a: ["專心致志", "先天強壯", "尋找棲身之所", "勤力挖掘"], c: 0 },
+            { q: "荀子《勸學》中，中心論點是？", a: ["性惡論", "學不可以已", "君子博學", "積善成德"], c: 1 },
+            { q: "生活應用：有人覺得自己天資平庸想放棄，應用哪句勸勉他？", a: ["青出於藍", "不積小流無以成江海", "駑馬十駕，功在不舍", "金就礪則利"], c: 2 },
+            { q: "「鍥而舍之...鍥而不舍...」這句話運用了什麼論證手法？", a: ["對比論證", "舉例論證", "引用論證", "比喻論證"], c: 0 },
+            { q: "下列哪一項不是本文所使用的論證方法？", a: ["比喻論證", "對比論證", "類比論證", "演繹論證"], c: 3 },
+            { q: "生活應用：為提升自我，除了讀書還應每天反省。符合哪句？", a: ["善假於物", "日參省乎己", "積善成德", "學不可以已"], c: 1 }
+        ]
+    };
+
+    function startGame() {
+        document.querySelector('.screen.active').classList.remove('active');
+        document.getElementById('quiz-screen').classList.add('active');
+        document.getElementById('timer-box').style.display = 'block';
+        loadQuestion();
+    }
+
+    function startTimer() {
+        clearInterval(timerInterval);
+        timeLeft = (currentStage === 3) ? 5 : 7;
+        const timeDisplay = document.getElementById('time-left');
+        timeDisplay.innerText = timeLeft;
+        timeDisplay.className = '';
+
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            timeDisplay.innerText = timeLeft;
+            if (timeLeft <= 3) {
+                timeDisplay.className = 'time-warning';
+            }
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                handleAnswer(-1); // -1 代表超時/答錯
+            }
+        }, 1000);
+    }
+
+    function loadQuestion() {
+        const stageKey = 'stage' + currentStage;
+        const currentData = quizData[stageKey][currentQ];
+        
+        document.getElementById('stats-display').innerText = `Stage ${currentStage} | Q: ${currentQ + 1}/${quizData[stageKey].length}`;
+        document.getElementById('question-text').innerText = currentData.q;
+        
+        const optionsDiv = document.getElementById('options-container');
+        optionsDiv.innerHTML = '';
+        currentData.a.forEach((opt, idx) => {
+            const btn = document.createElement('button');
+            btn.className = 'btn';
+            btn.innerText = opt;
+            btn.onclick = () => handleAnswer(idx);
+            optionsDiv.appendChild(btn);
+        });
+
+        startTimer();
+    }
+
+    function handleAnswer(selectedIndex) {
+        clearInterval(timerInterval);
+        const stageKey = 'stage' + currentStage;
+        const currentData = quizData[stageKey][currentQ];
+        const isCorrect = (selectedIndex === currentData.c);
+        const correctAnswerText = currentData.a[currentData.c];
+
+        if (isCorrect) {
+            if (currentStage === 1) stage1Correct++;
+            if (currentStage === 2) stage2Correct++;
+            if (currentStage === 3) stage3Correct++;
+            
+            showFeedback(true, "", () => {
+                if (currentStage === 1 && stage1Correct % 2 === 0) {
+                    showSelection("請選擇提取的魔法元素", Object.keys(elements), "element");
+                } else if (currentStage === 2 && stage2Correct % 5 === 0) {
+                    showSelection("請選擇融煉行動", Object.keys(actions), "action");
+                } else {
+                    nextQuestion();
+                }
+            });
+        } else {
+            showFeedback(false, correctAnswerText, () => {
+                nextQuestion();
+            });
+        }
+    }
+
+    function showFeedback(isCorrect, correctAnsText, callback) {
+        const overlay = document.getElementById('feedback-overlay');
+        const msgDiv = document.getElementById('feedback-msg');
+        const ansDiv = document.getElementById('correct-answer-display');
+        
+        if (isCorrect) {
+            msgDiv.className = 'correct-text';
+            msgDiv.innerText = "答對了！";
+            ansDiv.innerText = "";
+        } else {
+            msgDiv.className = 'wrong-text';
+            msgDiv.innerText = "答錯了！(或超時)";
+            ansDiv.innerText = `正確答案是：${correctAnsText}`;
+        }
+        
+        overlay.style.display = 'flex';
+        
+        setTimeout(() => {
+            overlay.style.display = 'none';
+            callback();
+        }, 1500); // 顯示1.5秒後繼續
+    }
+
+    function nextQuestion() {
+        const stageKey = 'stage' + currentStage;
+        currentQ++;
+        
+        if (currentQ >= quizData[stageKey].length) {
+            handleStageEnd();
+        } else {
+            loadQuestion();
+        }
+    }
+
+    function showSelection(title, optionsList, type) {
+        const overlay = document.getElementById('selection-overlay');
+        document.getElementById('selection-title').innerText = title;
+        const btnBox = document.getElementById('selection-buttons');
+        btnBox.innerHTML = '';
+        
+        optionsList.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.className = 'btn';
+            btn.innerText = opt;
+            btn.onclick = () => {
+                if (type === "element") {
+                    elements[opt]++;
+                    updateInventory();
+                } else {
+                    actions[opt]++;
+                }
+                overlay.style.display = 'none';
+                nextQuestion();
+            };
+            btnBox.appendChild(btn);
+        });
+        overlay.style.display = 'flex';
+    }
+
+    function updateInventory() {
+        let invStr = "元素背包: ";
+        for(let key in elements) {
+            if(elements[key] > 0) invStr += `${key}(${elements[key]}) `;
+        }
+        document.getElementById('inventory-display').innerText = invStr;
+    }
+
+    function handleStageEnd() {
+        if (currentStage === 1) {
+            if (stage1Correct === 0) return gameOver("第一關：收集失敗，未能獲得任何元素");
+            showStage1Intermission();
+        } else if (currentStage === 2) {
+            if (stage2Correct === 0) return gameOver("第二關：融煉失敗");
+            
+            // 進入第三關
+            currentStage = 3;
+            currentQ = 0;
+            document.getElementById('stage-title').innerText = "第三關：終極施法";
+            loadQuestion();
+        } else {
+            finalizeGame();
+        }
+    }
+
+    function showStage1Intermission() {
+        document.getElementById('quiz-screen').classList.remove('active');
+        document.getElementById('timer-box').style.display = 'none';
+        
+        // 計算收集最多的元素
+        let maxE = Object.keys(elements).reduce((a, b) => elements[a] >= elements[b] ? a : b);
+        let itemInfo = itemDictionary[maxE];
+        
+        document.getElementById('synthesized-icon').innerText = itemInfo.icon;
+        document.getElementById('synthesized-name').innerText = `【 ${itemInfo.name} 】`;
+        
+        document.getElementById('intermission-screen').classList.add('active');
+    }
+
+    function startStage2() {
+        document.getElementById('intermission-screen').classList.remove('active');
+        document.getElementById('quiz-screen').classList.add('active');
+        document.getElementById('timer-box').style.display = 'block';
+        
+        currentStage = 2;
+        currentQ = 0;
+        document.getElementById('stage-title').innerText = "第二關：融煉精華";
+        loadQuestion();
+    }
+
+    function finalizeGame() {
+        document.getElementById('quiz-screen').classList.remove('active');
+        document.getElementById('timer-box').style.display = 'none';
+        document.getElementById('result-screen').classList.add('active');
+        
+        if (stage3Correct >= 5) {
+            let finalItem = getFinalItem();
+            document.getElementById('result-title').innerText = "Good Ending";
+            document.getElementById('result-title').className = "final-result-title good-ending";
+            document.getElementById('result-desc').innerHTML = `施法成功！<br>你成功利用《勸學》的力量和煉製出的<br><span style="color:var(--magic-gold); font-size:1.2em;">「${finalItem}」</span><br>讓五乙國國民在你的暴力擊打下成為好學向善的同學。<br>謝謝你，偉大的術士！`;
+        } else {
+            gameOver("施法能力不足 (第三關答對少於5題)");
+        }
+    }
+
+    function getFinalItem() {
+        let maxE = Object.keys(elements).reduce((a, b) => elements[a] >= elements[b] ? a : b);
+        let base = itemDictionary[maxE].name;
+
+        // 若第二關全錯，可能沒選過動作，給個預設
+        if(stage2Correct < 5) return `未完全融煉的 ${base}`;
+
+        let maxA = Object.keys(actions).reduce((a, b) => actions[a] >= actions[b] ? a : b);
+        if (maxA === "打磨") return `${base}變成的鐵板`;
+        if (maxA === "烤煮") return `${base}變成的美味麵包`;
+        return `${base}變成的雪糕梳打水`;
+    }
+
+    function gameOver(reason) {
+        document.getElementById('quiz-screen').classList.remove('active');
+        document.getElementById('timer-box').style.display = 'none';
+        document.getElementById('result-screen').classList.add('active');
+        
+        document.getElementById('result-title').innerText = "Bad Ending";
+        document.getElementById('result-title').className = "final-result-title bad-ending";
+        document.getElementById('result-desc').innerHTML = `五乙國民最終因過份愚昧而滅國。<br><span style="font-size:0.6em; color:#aaa;">(原因：${reason})</span>`;
+    }
+</script>
+
+</body>
+</html>
